@@ -69,7 +69,7 @@ by file extension. It never modifies anything.
 ```
 
 ```text
-dupefind 1.0.0  duplicate & disk space finder
+dupefind 1.0.1  duplicate & disk space finder
 
   Root           C:\Users\You\Downloads
   Files          12,431
@@ -166,7 +166,7 @@ Apply the plan:
 ```powershell
 .\dupefind.exe selftest     # unit tests + in-process scan/duplicate engine test
 .\dupefind.exe help         # usage summary
-.\dupefind.exe --version    # prints "dupefind 1.0.0"
+.\dupefind.exe --version    # prints "dupefind 1.0.1"
 ```
 
 ## Options
@@ -239,7 +239,7 @@ a reversible cleanup.
 
 ```json
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "root": "C:\\Users\\You\\Downloads",
   "scanned": { "files": 12431, "dirs": 1208, "bytes": 19782172672, "errors": 0, "seconds": 1.87 },
   "duplicates": {
@@ -272,7 +272,7 @@ a reversible cleanup.
 
 ```json
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "root": "C:\\Users\\You\\Downloads",
   "dry_run": false,
   "keep_rule": "first",
