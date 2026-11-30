@@ -84,6 +84,10 @@ try {
     Assert ($text -match 'Largest files') "text scan has a largest-files section"
     Assert ($text -match 'Reclaimable') "text scan has a duplicates summary"
 
+    # A folder path alone (drag & drop onto the exe) implies "scan".
+    $implicit = Invoke-Json @($Root, '--json', '--min-size', '0', '--exclude', '*.tmp')
+    Assert ($implicit.duplicates.groups -eq 3) "a folder path alone implies scan"
+
     # --- dupes ------------------------------------------------------------
     Write-Host "`n[dupes]"
     $dupes = Invoke-Json @('dupes', $Root, '--json', '--min-size', '0', '--exclude', '*.tmp')

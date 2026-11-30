@@ -56,6 +56,11 @@ dupefind scan "%USERPROFILE%\Downloads"
 dupefind clean "%USERPROFILE%\Downloads" --min-size 10m
 ```
 
+**Double-click or drag & drop.** Double-clicking `dupefind.exe` opens a prompt
+where you can paste a folder path; dropping a folder onto the executable runs a
+scan on it. The window stays open until you press Enter, so the report does not
+disappear.
+
 ## Commands
 
 ### `scan <folder>`
@@ -69,7 +74,7 @@ by file extension. It never modifies anything.
 ```
 
 ```text
-dupefind 1.0.1  duplicate & disk space finder
+dupefind 1.0.2  duplicate & disk space finder
 
   Root           C:\Users\You\Downloads
   Files          12,431
@@ -166,7 +171,7 @@ Apply the plan:
 ```powershell
 .\dupefind.exe selftest     # unit tests + in-process scan/duplicate engine test
 .\dupefind.exe help         # usage summary
-.\dupefind.exe --version    # prints "dupefind 1.0.1"
+.\dupefind.exe --version    # prints "dupefind 1.0.2"
 ```
 
 ## Options
@@ -239,7 +244,7 @@ a reversible cleanup.
 
 ```json
 {
-  "version": "1.0.1",
+  "version": "1.0.2",
   "root": "C:\\Users\\You\\Downloads",
   "scanned": { "files": 12431, "dirs": 1208, "bytes": 19782172672, "errors": 0, "seconds": 1.87 },
   "duplicates": {
@@ -272,7 +277,7 @@ a reversible cleanup.
 
 ```json
 {
-  "version": "1.0.1",
+  "version": "1.0.2",
   "root": "C:\\Users\\You\\Downloads",
   "dry_run": false,
   "keep_rule": "first",
@@ -320,7 +325,7 @@ Tests:
 
 ```powershell
 .\dupefind.exe selftest                       # 17 unit checks + engine test
-powershell -File tests\integration.ps1        # 51 end-to-end assertions
+powershell -File tests\integration.ps1        # 52 end-to-end assertions
 ```
 
 The integration suite creates real fixture trees and verifies JSON values,
@@ -341,6 +346,49 @@ selection, quarantine layout, the `oldest` rule, and error exit codes.
 | `CMakeLists.txt` | Alternative CMake build; installs `dupefind` and registers the self-test with CTest. |
 | `.github/workflows/build.yml` | CI: builds with CMake on `windows-latest` and runs the self-test. |
 | `README.md`, `LICENSE`, `.gitignore` | Documentation, MIT license, build-artifact rules. |
+
+## Troubleshooting
+
+### The window opens and closes immediately
+
+`dupefind` is a console application. Older builds print the usage text and exit
+when double-clicked, so the window only flashes. v1.0.2 and later keep the
+window open and offer an interactive prompt; you can also drag a folder onto
+`dupefind.exe`, or run it from Command Prompt:
+
+```bat
+cd C:\path\to\dupefind
+dupefind scan "C:\Users\You\Downloads"
+```
+
+### Windows SmartScreen says "Windows protected your PC"
+
+The executable is not code-signed. Click **More info → Run anyway**, or build it
+yourself from source. Every release lists the SHA-256 of the uploaded
+`dupefind.exe`; check it with:
+
+```powershell
+Get-FileHash .\dupefind.exe -Algorithm SHA256
+```
+
+### Antivirus flags the download
+
+Small, unsigned, self-contained executables are sometimes flagged heuristically.
+The full source is in this repository; building it locally produces the same
+program. When in doubt, scan the file on VirusTotal and compare the hash with the
+release notes.
+
+### "VCRUNTIME140.dll was not found"
+
+Release binaries link the C runtime statically — the only DLL dependency is
+`KERNEL32.dll` — so the Visual C++ redistributable is not required. If you see
+this message, you are using a very old or third-party build; download the latest
+release.
+
+### "This app can't run on your PC"
+
+The release binary is 64-bit Windows (x64). It runs on Windows 10 and 11; 32-bit
+Windows is not supported.
 
 ## Limitations
 

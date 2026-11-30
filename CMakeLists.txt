@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(dupefind VERSION 1.0.1 LANGUAGES CXX)
+project(dupefind VERSION 1.0.2 LANGUAGES CXX)
 
 add_executable(dupefind
     src/main.cpp

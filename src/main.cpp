@@ -73,7 +73,10 @@ void usage(std::ostream& out) {
         << "  --quarantine <dir>   Move duplicates into <dir> instead of deleting them\n"
         << "  --yes, -y            Do not ask for confirmation\n"
         << "\n"
-        << "Exit codes: 0 ok, 1 error, 2 bad usage, 3 self-test failure\n";
+        << "Exit codes: 0 ok, 1 error, 2 bad usage, 3 self-test failure\n"
+        << "\n"
+        << "Tip: double-click dupefind.exe (or drag a folder onto it) to start\n"
+        << "     interactively without typing a command.\n";
 }
 
 bool is_filesystem_root(const fs::path& path) {
@@ -689,13 +692,48 @@ int cmd_selftest() {
     return failures == 0 ? 0 : 3;
 }
 
+bool is_known_command(const std::string& command) {
+    return command == "scan" || command == "dupes" || command == "clean";
+}
+
+// Used when the executable is started without arguments from Explorer.
+int run_interactive() {
+    std::cout << "dupefind " << kAppVersion << "\n"
+              << "No command given. Paste a folder path and press Enter to scan it.\n"
+              << "Leave it empty to quit.\n\n"
+              << "Folder: " << std::flush;
+
+    std::string line;
+    if (!std::getline(std::cin, line)) {
+        return 0;
+    }
+    line = trim(line);
+    if (line.size() >= 2 && line.front() == '"' && line.back() == '"') {
+        line = trim(line.substr(1, line.size() - 2));
+    }
+    if (line.empty()) {
+        return 0;
+    }
+
+    Args options;
+    options.command = "scan";
+    options.root = fs::u8path(line);
+    options.has_root = true;
+    return cmd_scan(options);
+}
+
 int run(const std::vector<std::string>& args) {
     if (args.size() < 2) {
+        if (launched_from_explorer()) {
+            return run_interactive();
+        }
         usage(std::cout);
         return 0;
     }
 
-    const std::string command = args[1];
+    std::string command = args[1];
+    std::vector<std::string> effective = args;
+
     if (command == "help" || command == "--help" || command == "-h") {
         usage(std::cout);
         return 0;
@@ -707,7 +745,17 @@ int run(const std::vector<std::string>& args) {
     if (command == "selftest") {
         return cmd_selftest();
     }
-    if (command != "scan" && command != "dupes" && command != "clean") {
+
+    // Allow "dupefind.exe <folder>" and Windows drag & drop, which passes the
+    // dropped folder as the first argument.
+    if (!is_known_command(command)) {
+        std::error_code ec;
+        if (fs::is_directory(fs::u8path(command), ec) && !ec) {
+            effective.insert(effective.begin() + 1, "scan");
+            command = "scan";
+        }
+    }
+    if (!is_known_command(command)) {
         std::cerr << "error: unknown command '" << command << "'\n\n";
         usage(std::cerr);
         return 2;
@@ -717,7 +765,7 @@ int run(const std::vector<std::string>& args) {
     options.command = command;
     bool help = false;
     std::string error;
-    if (!parse_options(args, 2, options, help, error)) {
+    if (!parse_options(effective, 2, options, help, error)) {
         std::cerr << "error: " << error << "\n\n";
         usage(std::cerr);
         return 2;
@@ -773,7 +821,22 @@ int wmain(int argc, wchar_t** argv) {
     for (int i = 0; i < argc; ++i) {
         args.push_back(narrow(argv[i]));
     }
-    return run(args);
+
+    const bool pause = launched_from_explorer();
+    int code = 0;
+    try {
+        code = run(args);
+    } catch (const std::exception& ex) {
+        std::cerr << "error: " << ex.what() << "\n";
+        code = 1;
+    }
+
+    if (pause) {
+        std::cout << "\nPress Enter to close..." << std::flush;
+        std::string line;
+        std::getline(std::cin, line);
+    }
+    return code;
 }
 
 #else

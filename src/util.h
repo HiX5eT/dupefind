@@ -28,5 +28,10 @@ bool stdin_is_tty();
 bool stdout_is_tty();
 bool stderr_is_tty();
 
+// True when this process is the only client of its console, which is what
+// happens when Explorer starts it (double-click or drag & drop). Used to keep
+// the window open and to offer an interactive prompt.
+bool launched_from_explorer();
+
 // Switches the Windows console to UTF-8 and enables ANSI escape sequences.
 void init_console();

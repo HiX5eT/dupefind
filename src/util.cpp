@@ -16,7 +16,7 @@
 #include <unistd.h>
 #endif
 
-const char* const kAppVersion = "1.0.1";
+const char* const kAppVersion = "1.0.2";
 
 std::string human_size(std::uint64_t bytes) {
     static const char* const kUnits[] = {"B", "KB", "MB", "GB", "TB", "PB"};
@@ -216,6 +216,12 @@ bool stderr_is_tty() {
     return _isatty(_fileno(stderr)) != 0;
 }
 
+bool launched_from_explorer() {
+    DWORD processes[4] = {0, 0, 0, 0};
+    const DWORD count = GetConsoleProcessList(processes, 4);
+    return count == 1;
+}
+
 void init_console() {
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
@@ -239,6 +245,10 @@ bool stdout_is_tty() {
 
 bool stderr_is_tty() {
     return isatty(STDERR_FILENO) != 0;
+}
+
+bool launched_from_explorer() {
+    return false;
 }
 
 void init_console() {}
