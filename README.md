@@ -356,4 +356,4 @@ selection, quarantine layout, the `oldest` rule, and error exit codes.
 
 ## License
 
-[MIT](LICENSE) © 2026 Emre Özabay
+[MIT](LICENSE) © 2026 HıX5eT
