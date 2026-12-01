@@ -16,7 +16,7 @@
 #include <unistd.h>
 #endif
 
-const char* const kAppVersion = "1.0.2";
+const char* const kAppVersion = "1.0.3";
 
 std::string human_size(std::uint64_t bytes) {
     static const char* const kUnits[] = {"B", "KB", "MB", "GB", "TB", "PB"};

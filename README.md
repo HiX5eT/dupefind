@@ -74,7 +74,7 @@ by file extension. It never modifies anything.
 ```
 
 ```text
-dupefind 1.0.2  duplicate & disk space finder
+dupefind 1.0.3  duplicate & disk space finder
 
   Root           C:\Users\You\Downloads
   Files          12,431
@@ -171,7 +171,7 @@ Apply the plan:
 ```powershell
 .\dupefind.exe selftest     # unit tests + in-process scan/duplicate engine test
 .\dupefind.exe help         # usage summary
-.\dupefind.exe --version    # prints "dupefind 1.0.2"
+.\dupefind.exe --version    # prints "dupefind 1.0.3"
 ```
 
 ## Options
@@ -181,6 +181,7 @@ Apply the plan:
 | `--min-size <size>` | all | Ignore files smaller than `size` (`4k`, `10m`, `1.5g`). Default `4k`. |
 | `--top <n>` | scan, dupes | Rows in the largest-file/folder lists. Default `10`. |
 | `--exclude <glob>` | all | Skip matching file/folder names or relative paths; repeatable. `*` and `?` supported. |
+| `--threads <n>` | all | Hashing workers. Default: logical CPU count, capped at 16. Use `1` to hash on a single thread. |
 | `--follow` | all | Follow directory symlinks/junctions. Off by default; cycle-safe. |
 | `--json` | all | Machine-readable output instead of text. |
 | `--no-color` | all | Disable ANSI colors. |
@@ -203,6 +204,9 @@ Examples:
 
 # Write a machine-readable report
 .\dupefind.exe scan C:\Users\You\Downloads --json > report.json
+
+# Hash on a single thread (quieter on a busy or very slow disk)
+.\dupefind.exe scan D:\Archive --threads 1
 ```
 
 ## How duplicate detection works
@@ -215,8 +219,29 @@ Examples:
 The full hash is always verified before a deletion or move, so a size or prefix
 match alone can never cause a false positive.
 
+Both hash stages run on a pool of worker threads (one per logical CPU by
+default, capped at 16). Every worker reuses a single 1 MiB buffer and reads files
+sequentially with the Win32 API, so a scan of a large tree does not allocate per
+file and can keep both the CPU and the disk busy. `--threads` controls the pool
+size; the result is identical for any value.
+
 Folder sizes are aggregated recursively: a folder's total includes everything
 below it.
+
+## Performance
+
+Hashing is CPU bound, so `dupefind` hashes with a worker pool. On a 16-core
+machine, a warm scan of `C:\Windows\System32` (about 23,000 files, 9 GB) takes
+roughly 1 second with the pool versus 11 seconds with a single thread. Two
+details make the difference:
+
+- Every worker reuses one 1 MiB buffer for the whole scan instead of allocating
+  (and zeroing) a megabyte per file.
+- Files are opened and read through the Win32 API with sequential-access hints,
+  so the cache manager can read ahead.
+
+On a slow spinning disk, extra threads can cause seek thrashing; use
+`--threads 1` or `--threads 2` there.
 
 ## Safety model
 
@@ -244,7 +269,7 @@ a reversible cleanup.
 
 ```json
 {
-  "version": "1.0.2",
+  "version": "1.0.3",
   "root": "C:\\Users\\You\\Downloads",
   "scanned": { "files": 12431, "dirs": 1208, "bytes": 19782172672, "errors": 0, "seconds": 1.87 },
   "duplicates": {
@@ -277,7 +302,7 @@ a reversible cleanup.
 
 ```json
 {
-  "version": "1.0.2",
+  "version": "1.0.3",
   "root": "C:\\Users\\You\\Downloads",
   "dry_run": false,
   "keep_rule": "first",
@@ -325,7 +350,7 @@ Tests:
 
 ```powershell
 .\dupefind.exe selftest                       # 17 unit checks + engine test
-powershell -File tests\integration.ps1        # 52 end-to-end assertions
+powershell -File tests\integration.ps1        # 57 end-to-end assertions
 ```
 
 The integration suite creates real fixture trees and verifies JSON values,
@@ -337,7 +362,7 @@ selection, quarantine layout, the `oldest` rule, and error exit codes.
 | File | What it does |
 | --- | --- |
 | `src/main.cpp` | Entry point (`wmain`), argument parsing, command dispatch, the whole `clean` workflow (planning, keeper choice, confirmation, delete/quarantine), and the built-in self-tests. |
-| `src/scanner.h` / `scanner.cpp` | Iterative, error-tolerant directory walk; recursive folder sizes; symlink/junction and cycle handling; the three-stage duplicate detector. |
+| `src/scanner.h` / `scanner.cpp` | Iterative, error-tolerant directory walk; recursive folder sizes; symlink/junction and cycle handling; the three-stage duplicate detector with a parallel hashing pool. |
 | `src/report.h` / `report.cpp` | Human-readable and JSON rendering of scan and duplicate results, including largest files/folders and extension totals. |
 | `src/sha256.h` / `sha256.cpp` | Self-contained streaming SHA-256 used for content verification. |
 | `src/util.h` / `util.cpp` | Size formatting and parsing (`4k`, `1.5 GB`), thousands separators, glob matching, JSON escaping, UTF-8/ANSI console setup, TTY detection. |

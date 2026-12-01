@@ -52,6 +52,8 @@ struct DupeOptions {
     // Files larger than this are pre-filtered on their first N bytes.
     std::uint64_t partial_bytes = 64 * 1024;
     bool progress = false;
+    // Hashing workers. 0 means "pick automatically from the CPU count".
+    unsigned threads = 0;
 };
 
 // Groups files with identical content. Candidates are narrowed by size, then a

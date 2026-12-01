@@ -37,6 +37,7 @@ struct Args {
     fs::path quarantine;
     bool has_quarantine = false;
     std::vector<std::string> excludes;
+    unsigned threads = 0;
 };
 
 bool g_color = false;
@@ -62,6 +63,7 @@ void usage(std::ostream& out) {
         << "  --min-size <size>    Ignore files smaller than size (4k, 10m, 1.5g; default 4k)\n"
         << "  --top <n>            Rows in the \"largest\" lists (default 10)\n"
         << "  --exclude <glob>     Skip matching files/folders (repeatable, e.g. \"*.tmp\")\n"
+        << "  --threads <n>        Hashing workers (default: CPU cores, capped at 16)\n"
         << "  --follow             Follow directory symlinks/junctions (off by default)\n"
         << "  --json               Machine-readable output\n"
         << "  --no-color           Disable ANSI colors\n"
@@ -162,6 +164,17 @@ bool parse_options(const std::vector<std::string>& args, std::size_t start, Args
                 return false;
             }
             out.excludes.push_back(value);
+        } else if (arg == "--threads") {
+            std::string value;
+            if (!take_value(value)) {
+                return false;
+            }
+            std::uint64_t number = 0;
+            if (!parse_uint(value, number) || number == 0 || number > 256) {
+                error = "invalid thread count: " + value;
+                return false;
+            }
+            out.threads = static_cast<unsigned>(number);
         } else if (arg == "--keep") {
             std::string value;
             if (!take_value(value)) {
@@ -205,6 +218,7 @@ int cmd_scan(const Args& args) {
     DupeOptions dupe_opt;
     dupe_opt.min_size = args.min_size;
     dupe_opt.progress = scan_opt.progress;
+    dupe_opt.threads = args.threads;
     const std::vector<DupeGroup> groups = find_duplicates(scan, dupe_opt);
 
     ReportOptions report_opt;
@@ -228,6 +242,7 @@ int cmd_dupes(const Args& args) {
     DupeOptions dupe_opt;
     dupe_opt.min_size = args.min_size;
     dupe_opt.progress = scan_opt.progress;
+    dupe_opt.threads = args.threads;
     const std::vector<DupeGroup> groups = find_duplicates(scan, dupe_opt);
 
     ReportOptions report_opt;
@@ -375,6 +390,7 @@ int cmd_clean(const Args& args) {
     DupeOptions dupe_opt;
     dupe_opt.min_size = args.min_size;
     dupe_opt.progress = scan_opt.progress;
+    dupe_opt.threads = args.threads;
     const std::vector<DupeGroup> groups = find_duplicates(scan, dupe_opt);
 
     std::vector<CleanOutcome> outcomes;

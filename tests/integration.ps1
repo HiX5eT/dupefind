@@ -88,6 +88,14 @@ try {
     $implicit = Invoke-Json @($Root, '--json', '--min-size', '0', '--exclude', '*.tmp')
     Assert ($implicit.duplicates.groups -eq 3) "a folder path alone implies scan"
 
+    # Hashes are computed in parallel; the result must not depend on the
+    # worker count.
+    $single = Invoke-Json @('scan', $Root, '--json', '--min-size', '0', '--exclude', '*.tmp', '--threads', '1')
+    $many = Invoke-Json @('scan', $Root, '--json', '--min-size', '0', '--exclude', '*.tmp', '--threads', '8')
+    Assert ($single.duplicates.groups -eq 3) "--threads 1 finds the same groups"
+    Assert ($single.duplicates.reclaimable_bytes -eq 204822) "--threads 1 reports the same reclaimable bytes"
+    Assert ($many.duplicates.reclaimable_bytes -eq 204822) "--threads 8 reports the same reclaimable bytes"
+
     # --- dupes ------------------------------------------------------------
     Write-Host "`n[dupes]"
     $dupes = Invoke-Json @('dupes', $Root, '--json', '--min-size', '0', '--exclude', '*.tmp')
@@ -161,6 +169,8 @@ try {
     Write-Host "`n[error handling]"
     Assert ((Invoke-ExpectFailure @('clean', ($env:SystemDrive + '\'), '--yes')) -eq 1) "refuses to clean a drive root"
     Assert ((Invoke-ExpectFailure @('scan', $Root, '--bogus')) -eq 2) "unknown option exits 2"
+    Assert ((Invoke-ExpectFailure @('scan', $Root, '--threads', '0')) -eq 2) "--threads 0 exits 2"
+    Assert ((Invoke-ExpectFailure @('scan', $Root, '--threads', 'abc')) -eq 2) "--threads abc exits 2"
     Assert ((Invoke-ExpectFailure @('scan', (Join-Path $Work 'does-not-exist'))) -eq 1) "missing folder exits 1"
     Assert ((Invoke-ExpectFailure @('dupes', $Root, '--apply')) -eq 2) "clean-only option rejected by dupes"
 
